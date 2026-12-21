@@ -21,7 +21,7 @@ jobs:
       - name: Build the public demo
         working-directory: frontend
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm ci
           npm run build:demo
           mkdir -p ../site/civicresolve
           cp -r demo-dist/. ../site/civicresolve/
@@ -46,7 +46,15 @@ jobs:
           echo "DB_PASSWORD=$(openssl rand -hex 20)" > .env
           echo "ADMIN_PASSWORD=$(openssl rand -hex 20)" >> .env
           docker compose up --build -d
-          curl --retry 45 --retry-connrefused --retry-delay 2 --fail -sS http://127.0.0.1:8080/api/session -o /dev/null
+          for attempt in {1..60}; do
+            if curl --max-time 3 -fs http://127.0.0.1:8080/api/session -o /dev/null; then
+              echo "Spring Boot is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become ready within the startup window"
+          exit 1
       - name: Check the API and full-stack browser flow
         run: |
           set -a

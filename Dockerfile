@@ -1,7 +1,7 @@
 FROM node:22-bookworm-slim AS web
 WORKDIR /web
 COPY frontend/package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+RUN npm ci
 COPY frontend/ .
 RUN npm run build
 
