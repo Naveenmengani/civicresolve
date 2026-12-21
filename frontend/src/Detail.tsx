@@ -37,7 +37,7 @@ export function Detail({data,t,submit}:{data:Dashboard,t:Ticket,submit:Submit}){
         <button type="button" className={review==='close'?'primary':'secondary'} onClick={()=>setReview('close')}><Check size={16}/>Yes</button>
         <button type="button" className={review==='reopen'?'primary':'secondary'} onClick={()=>setReview('reopen')}><Undo2 size={16}/>Still unresolved</button>
       </div>
-      {review==='close'&&<label>Rating<select name="rating" defaultValue="" required><option value="" disabled>Choose a rating</option>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label>}
+      {review==='close'&&<label>Rating<select name="rating" aria-label="Rating" defaultValue="" required><option value="" disabled>Choose a rating</option>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label>}
       <label>{review==='close'?'Feedback (optional)':'What still needs work?'}<textarea name="note" maxLength={1200} required={review==='reopen'}/></label>
       <button className="primary">{review==='close'?'Rate and close':'Reopen report'}</button>
     </form>}

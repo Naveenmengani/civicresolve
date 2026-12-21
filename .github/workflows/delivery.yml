@@ -34,6 +34,7 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 --directory site >/dev/null 2>&1 &
           "$RUNNER_TEMP/browser-env/bin/python" tests/browser.py demo
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: preview
           path: |
@@ -54,9 +55,9 @@ jobs:
           "$RUNNER_TEMP/browser-env/bin/python" tests/api.py
           "$RUNNER_TEMP/browser-env/bin/python" tests/browser.py server
       - if: failure()
-        run: docker compose logs app --tail 85 || true
+        run: if [ -f .env ]; then docker compose logs app --tail 85; fi
       - if: always()
-        run: docker compose down -v || true
+        run: if [ -f .env ]; then docker compose down -v; fi
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
