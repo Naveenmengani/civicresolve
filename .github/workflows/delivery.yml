@@ -1,0 +1,77 @@
+name: Build, browser tests and Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: civicresolve-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the public demo
+        working-directory: frontend
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build:demo
+          mkdir -p ../site/civicresolve
+          cp -r demo-dist/. ../site/civicresolve/
+      - name: Install browser test runner
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-env"
+          "$RUNNER_TEMP/browser-env/bin/pip" install playwright==1.56.0 requests==2.32.5
+      - name: Exercise the static app and capture screenshots
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory site >/dev/null 2>&1 &
+          "$RUNNER_TEMP/browser-env/bin/python" tests/browser.py demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: |
+            screenshots/*.png
+            frontend/package-lock.json
+          retention-days: 7
+      - name: Run Java tests and start Spring Boot with MySQL
+        run: |
+          echo "DB_PASSWORD=$(openssl rand -hex 20)" > .env
+          echo "ADMIN_PASSWORD=$(openssl rand -hex 20)" >> .env
+          docker compose up --build -d
+          curl --retry 45 --retry-connrefused --retry-delay 2 --fail -sS http://127.0.0.1:8080/api/session -o /dev/null
+      - name: Check the API and full-stack browser flow
+        run: |
+          set -a
+          source .env
+          set +a
+          "$RUNNER_TEMP/browser-env/bin/python" tests/api.py
+          "$RUNNER_TEMP/browser-env/bin/python" tests/browser.py server
+      - if: failure()
+        run: docker compose logs app --tail 85 || true
+      - if: always()
+        run: docker compose down -v || true
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: frontend/demo-dist
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish tested demo
+        id: publish
+        uses: actions/deploy-pages@v4

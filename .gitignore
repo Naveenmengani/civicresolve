@@ -6,5 +6,6 @@
 target/
 node_modules/
 dist/
+demo-dist/
 __pycache__/
 .DS_Store
